@@ -99,8 +99,14 @@ export default function OfferDetailModal() {
     : 40;
   const discountDisplay = selectedOffer.discount || `${discountPercent}% OFF`;
 
-  // Store metadata
-  const validTill = selectedOffer.expiryDate ? new Date(selectedOffer.expiryDate).toLocaleDateString("en-GB") : "23/12/2026";
+  // Store metadata (handles both ISO dates and DD/MM/YYYY strings cleanly)
+  const validTill = (() => {
+    const raw = (selectedOffer.expiryDate || "").trim();
+    if (!raw) return "31/12/2026";
+    if (/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(raw)) return raw;
+    const parsed = new Date(raw);
+    return Number.isNaN(parsed.getTime()) ? "31/12/2026" : parsed.toLocaleDateString("en-GB");
+  })();
   const locationText = selectedOffer.location || storeBusiness?.address || "18, Mission Street, White Town, Puducherry – 605001";
   const ratingText = selectedOffer.rating ? selectedOffer.rating.toFixed(1) : (storeBusiness?.rating ? storeBusiness.rating.toFixed(1) : "4.8");
   const reviewsCountText = selectedOffer.reviewsCount || (storeBusiness?.reviewsCount ?? "254");
@@ -199,12 +205,12 @@ export default function OfferDetailModal() {
         onClick={handleModalClose}
       />
 
-      {/* Main Modal Container (Styled like Flutter App Screen 1:1, Bottom-Sheet on mobile, Centered Modal on Tablet/Desktop) */}
-      <div className="relative bg-[#18181B] border-t sm:border border-zinc-800 w-full max-w-md sm:max-w-lg rounded-t-[28px] sm:rounded-[32px] shadow-2xl z-10 max-h-[92vh] sm:max-h-[90vh] flex flex-col justify-between animate-slide-up sm:animate-scale-up text-white overflow-hidden pb-[max(env(safe-area-inset-bottom),8px)] sm:pb-0">
+      {/* Main Modal Container (Light & Dark mode responsive, Bottom-Sheet on mobile, Centered Modal on Tablet/Desktop) */}
+      <div className="relative bg-white dark:bg-[#18181B] border-t sm:border border-zinc-200 dark:border-zinc-800 w-full max-w-md sm:max-w-lg rounded-t-[28px] sm:rounded-[32px] shadow-2xl z-10 max-h-[92vh] sm:max-h-[90vh] flex flex-col justify-between animate-slide-up sm:animate-scale-up text-zinc-900 dark:text-white overflow-hidden pb-[max(env(safe-area-inset-bottom),8px)] sm:pb-0">
         
         {/* Mobile Pull Handle Indicator */}
         <div className="sm:hidden w-full flex justify-center pt-2.5 pb-1 shrink-0">
-          <div className="w-10 h-1 bg-zinc-600 rounded-full" />
+          <div className="w-10 h-1 bg-zinc-300 dark:bg-zinc-600 rounded-full" />
         </div>
         
         {/* ======================================================== */}
@@ -214,12 +220,12 @@ export default function OfferDetailModal() {
           <div className="p-6 overflow-y-auto no-scrollbar space-y-5 text-center">
             <button
               onClick={handleModalClose}
-              className="absolute top-4 right-4 text-zinc-400 hover:text-white p-2 rounded-full hover:bg-zinc-800 transition-all cursor-pointer"
+              className="absolute top-4 right-4 text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white p-2 rounded-full hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-all cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
 
-            <div className="w-16 h-16 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center mx-auto shadow-lg shadow-emerald-500/20">
+            <div className="w-16 h-16 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto shadow-lg shadow-emerald-500/20">
               <Check className="w-8 h-8" />
             </div>
 
@@ -227,17 +233,17 @@ export default function OfferDetailModal() {
               <span className="text-[10px] font-black uppercase tracking-widest text-[#DC0101] bg-red-500/10 border border-red-500/20 px-3 py-1 rounded-full">
                 🎉 Congratulations!
               </span>
-              <h3 className="text-xl sm:text-2xl font-black text-white mt-2.5 tracking-tight">
+              <h3 className="text-xl sm:text-2xl font-black text-zinc-900 dark:text-white mt-2.5 tracking-tight">
                 Your Voucher is Ready
               </h3>
-              <p className="text-xs text-zinc-400 font-medium mt-1">
-                Show this voucher QR code or promo code at <strong className="text-white">{selectedOffer.businessName}</strong> to redeem.
+              <p className="text-xs text-zinc-500 dark:text-zinc-400 font-medium mt-1">
+                Show this voucher QR code or promo code at <strong className="text-zinc-900 dark:text-white">{selectedOffer.businessName}</strong> to redeem.
               </p>
             </div>
 
             {/* Voucher Card */}
-            <div className="bg-[#202024] border-2 border-dashed border-zinc-700 rounded-3xl p-5 space-y-4 max-w-sm mx-auto">
-              <div className="w-36 h-36 mx-auto bg-white p-2.5 rounded-2xl flex items-center justify-center shadow-lg">
+            <div className="bg-zinc-50 dark:bg-[#202024] border-2 border-dashed border-zinc-300 dark:border-zinc-700 rounded-3xl p-5 space-y-4 max-w-sm mx-auto">
+              <div className="w-36 h-36 mx-auto bg-white p-2.5 rounded-2xl flex items-center justify-center shadow-lg border border-zinc-100">
                 <img
                   src={`https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(claimedCoupon.code)}`}
                   alt="Voucher QR Code"
@@ -246,27 +252,27 @@ export default function OfferDetailModal() {
               </div>
 
               <div className="space-y-1.5">
-                <span className="text-[10px] font-black uppercase tracking-widest text-zinc-400">
+                <span className="text-[10px] font-black uppercase tracking-widest text-zinc-500 dark:text-zinc-400">
                   VOUCHER PROMO CODE
                 </span>
-                <div className="flex items-center justify-center gap-2 bg-zinc-900 border border-zinc-800 rounded-xl py-2 px-3">
+                <div className="flex items-center justify-center gap-2 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl py-2 px-3">
                   <span className="font-mono text-lg font-black tracking-widest text-[#DC0101]">
                     {claimedCoupon.code}
                   </span>
                   <button
                     onClick={handleCopyCode}
-                    className="p-1 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800 transition-colors cursor-pointer"
+                    className="p-1 rounded-lg text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
                     title="Copy code"
                   >
-                    {copied ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
+                    {copied ? <Check className="w-4 h-4 text-emerald-500" /> : <Copy className="w-4 h-4" />}
                   </button>
                 </div>
               </div>
 
-              <div className="text-[11px] text-zinc-400 space-y-1 pt-1 border-t border-zinc-800">
+              <div className="text-[11px] text-zinc-500 dark:text-zinc-400 space-y-1 pt-1 border-t border-zinc-200 dark:border-zinc-800">
                 <div className="flex justify-between">
                   <span>Offer:</span>
-                  <strong className="text-zinc-200">{selectedOffer.title}</strong>
+                  <strong className="text-zinc-800 dark:text-zinc-200">{selectedOffer.title}</strong>
                 </div>
                 <div className="flex justify-between">
                   <span>Discount:</span>
@@ -274,7 +280,7 @@ export default function OfferDetailModal() {
                 </div>
                 <div className="flex justify-between">
                   <span>Valid Till:</span>
-                  <strong className="text-zinc-200">{claimedCoupon.validTill}</strong>
+                  <strong className="text-zinc-800 dark:text-zinc-200">{claimedCoupon.validTill}</strong>
                 </div>
               </div>
             </div>
@@ -283,7 +289,7 @@ export default function OfferDetailModal() {
               <button
                 type="button"
                 onClick={handleDirections}
-                className="flex-1 border border-zinc-700 hover:border-zinc-500 text-white font-bold py-3 px-4 rounded-xl text-xs flex items-center justify-center gap-2 cursor-pointer transition-all"
+                className="flex-1 border border-zinc-300 dark:border-zinc-700 hover:border-zinc-400 dark:hover:border-zinc-500 text-zinc-900 dark:text-white font-bold py-3 px-4 rounded-xl text-xs flex items-center justify-center gap-2 cursor-pointer transition-all"
               >
                 <Navigation className="w-4 h-4 text-[#DC0101] rotate-45" />
                 <span>Get Route</span>
@@ -310,7 +316,7 @@ export default function OfferDetailModal() {
               {activeTab === "offers" && (
                 <>
                   {/* 1. Header Banner Image with Badges */}
-                  <div className="relative h-48 sm:h-56 w-full rounded-[24px] overflow-hidden bg-zinc-900 border border-zinc-800">
+                  <div className="relative h-48 sm:h-56 w-full rounded-[24px] overflow-hidden bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800">
                     <img
                       src={selectedOffer.businessLogo || "https://images.unsplash.com/photo-1521590832167-7bcbfaa6381f?w=800&auto=format&fit=crop&q=80"}
                       alt={selectedOffer.title}
@@ -335,10 +341,10 @@ export default function OfferDetailModal() {
                   <div className="pt-0.5">
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex-1 min-w-0">
-                        <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight leading-snug">
+                        <h2 className="text-xl sm:text-2xl font-black text-zinc-900 dark:text-white tracking-tight leading-snug">
                           {selectedOffer.businessName}
                         </h2>
-                        <p className="text-xs text-zinc-400 font-medium mt-1 flex items-center gap-1.5 leading-tight">
+                        <p className="text-xs text-zinc-500 dark:text-zinc-400 font-medium mt-1 flex items-center gap-1.5 leading-tight">
                           <MapPin className="w-3.5 h-3.5 text-[#DC0101] shrink-0" />
                           <span className="truncate">{locationText}</span>
                         </p>
@@ -352,15 +358,15 @@ export default function OfferDetailModal() {
                     </div>
 
                     {/* Offer Title */}
-                    <h3 className="text-sm sm:text-base font-bold text-zinc-200 mt-2.5 leading-snug">
+                    <h3 className="text-sm sm:text-base font-bold text-zinc-800 dark:text-zinc-200 mt-2.5 leading-snug">
                       {selectedOffer.title}
                     </h3>
                   </div>
 
                   {/* 3. Three-Column Price Comparison Card */}
-                  <div className="bg-[#202024] border border-zinc-800 rounded-2xl p-3.5 grid grid-cols-3 divide-x divide-zinc-800 text-center">
+                  <div className="bg-zinc-50 dark:bg-[#202024] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-3.5 grid grid-cols-3 divide-x divide-zinc-200 dark:divide-zinc-800 text-center">
                     <div className="px-2">
-                      <span className="text-[10px] font-extrabold uppercase text-zinc-400 tracking-wider block">
+                      <span className="text-[10px] font-extrabold uppercase text-zinc-500 dark:text-zinc-400 tracking-wider block">
                         ORIGINAL PRICE
                       </span>
                       <span className="text-sm sm:text-base font-bold text-zinc-400 line-through mt-1 block">
@@ -378,10 +384,10 @@ export default function OfferDetailModal() {
                     </div>
 
                     <div className="px-2">
-                      <span className="text-[10px] font-extrabold uppercase text-[#00E676] tracking-wider block">
+                      <span className="text-[10px] font-extrabold uppercase text-emerald-600 dark:text-[#00E676] tracking-wider block">
                         YOU SAVE
                       </span>
-                      <span className="text-sm sm:text-base font-black text-[#00E676] mt-1 block">
+                      <span className="text-sm sm:text-base font-black text-emerald-600 dark:text-[#00E676] mt-1 block">
                         ₹{youSaveAmount}
                       </span>
                     </div>
@@ -389,35 +395,35 @@ export default function OfferDetailModal() {
 
                   {/* 4. Four Stat Badges in a Single Row */}
                   <div className="grid grid-cols-4 gap-2 text-center">
-                    <div className="bg-[#202024] border border-zinc-800/80 p-2.5 rounded-xl">
-                      <span className="text-[9px] text-zinc-400 block font-semibold">Valid Till</span>
-                      <span className="text-xs font-black text-white block mt-0.5 truncate">{validTill}</span>
+                    <div className="bg-zinc-50 dark:bg-[#202024] border border-zinc-200 dark:border-zinc-800/80 p-2.5 rounded-xl">
+                      <span className="text-[9px] text-zinc-500 dark:text-zinc-400 block font-semibold">Valid Till</span>
+                      <span className="text-xs font-black text-zinc-900 dark:text-white block mt-0.5 truncate">{validTill}</span>
                     </div>
-                    <div className="bg-[#202024] border border-zinc-800/80 p-2.5 rounded-xl">
-                      <span className="text-[9px] text-zinc-400 block font-semibold">Min Bill</span>
-                      <span className="text-xs font-black text-white block mt-0.5">₹{ouiyaPrice}</span>
+                    <div className="bg-zinc-50 dark:bg-[#202024] border border-zinc-200 dark:border-zinc-800/80 p-2.5 rounded-xl">
+                      <span className="text-[9px] text-zinc-500 dark:text-zinc-400 block font-semibold">Min Bill</span>
+                      <span className="text-xs font-black text-zinc-900 dark:text-white block mt-0.5">₹{ouiyaPrice}</span>
                     </div>
-                    <div className="bg-[#202024] border border-zinc-800/80 p-2.5 rounded-xl">
-                      <span className="text-[9px] text-zinc-400 block font-semibold">Max Discount</span>
-                      <span className="text-xs font-black text-white block mt-0.5">₹1000</span>
+                    <div className="bg-zinc-50 dark:bg-[#202024] border border-zinc-200 dark:border-zinc-800/80 p-2.5 rounded-xl">
+                      <span className="text-[9px] text-zinc-500 dark:text-zinc-400 block font-semibold">Max Discount</span>
+                      <span className="text-xs font-black text-zinc-900 dark:text-white block mt-0.5">₹1000</span>
                     </div>
-                    <div className="bg-[#202024] border border-zinc-800/80 p-2.5 rounded-xl">
-                      <span className="text-[9px] text-zinc-400 block font-semibold">Use While</span>
-                      <span className="text-xs font-black text-white block mt-0.5">Dine-in</span>
+                    <div className="bg-zinc-50 dark:bg-[#202024] border border-zinc-200 dark:border-zinc-800/80 p-2.5 rounded-xl">
+                      <span className="text-[9px] text-zinc-500 dark:text-zinc-400 block font-semibold">Use While</span>
+                      <span className="text-xs font-black text-zinc-900 dark:text-white block mt-0.5">Dine-in</span>
                     </div>
                   </div>
 
-                  {/* 5. Extra Savings Referral Card (Matches Mobile Screenshot 1:1) */}
-                  <div className="bg-[#1E1E1E] border border-zinc-800 rounded-2xl p-3.5 flex items-center justify-between gap-3 shadow-md">
+                  {/* 5. Extra Savings Referral Card */}
+                  <div className="bg-red-50/70 dark:bg-[#1E1E1E] border border-red-200/80 dark:border-zinc-800 rounded-2xl p-3.5 flex items-center justify-between gap-3 shadow-xs">
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-9 h-9 rounded-full bg-[#3F3F46] flex items-center justify-center shrink-0">
+                      <div className="w-9 h-9 rounded-full bg-red-100 dark:bg-[#3F3F46] flex items-center justify-center shrink-0">
                         <Gift className="w-5 h-5 text-[#DC0101]" />
                       </div>
                       <div className="min-w-0">
                         <h4 className="text-xs font-black text-[#DC0101] tracking-tight">
                           Extra Savings!
                         </h4>
-                        <p className="text-[11px] text-zinc-300 font-medium truncate mt-0.5">
+                        <p className="text-[11px] text-zinc-600 dark:text-zinc-300 font-medium truncate mt-0.5">
                           Invite your friends &amp; you both get ₹50 Cashback
                         </p>
                       </div>
@@ -425,18 +431,18 @@ export default function OfferDetailModal() {
                     <button
                       type="button"
                       onClick={handleInvite}
-                      className="border border-[#DC0101] bg-[#1E1E1E] hover:bg-[#DC0101]/10 text-[#DC0101] font-bold text-xs px-3 py-1.5 rounded-full transition-all cursor-pointer shrink-0 active:scale-95"
+                      className="border border-[#DC0101] bg-white dark:bg-[#1E1E1E] hover:bg-[#DC0101]/10 text-[#DC0101] font-bold text-xs px-3 py-1.5 rounded-full transition-all cursor-pointer shrink-0 active:scale-95"
                     >
                       {inviteCopied ? "Copied!" : "Invite Now"}
                     </button>
                   </div>
 
-                  {/* 6. About This Offer Card (Matches Mobile Screenshot 1:1) */}
-                  <div className="bg-[#1E1E1E] border border-zinc-800 rounded-2xl p-4 space-y-2">
-                    <h4 className="text-sm font-bold text-white tracking-tight">
+                  {/* 6. About This Offer Card */}
+                  <div className="bg-zinc-50 dark:bg-[#1E1E1E] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 space-y-2">
+                    <h4 className="text-sm font-bold text-zinc-900 dark:text-white tracking-tight">
                       About This Offer
                     </h4>
-                    <p className={`text-xs text-zinc-300 leading-relaxed font-normal ${!isDescriptionExpanded ? "line-clamp-3" : ""}`}>
+                    <p className={`text-xs text-zinc-600 dark:text-zinc-300 leading-relaxed font-normal ${!isDescriptionExpanded ? "line-clamp-3" : ""}`}>
                       {aboutText}
                     </p>
                     <button
@@ -449,20 +455,20 @@ export default function OfferDetailModal() {
                     </button>
                   </div>
 
-                  {/* 7. More from [Store Name] (Matches Mobile Screenshot 1:1) */}
+                  {/* 7. More from [Store Name] */}
                   {otherOffers.length > 0 && (
                     <div className="space-y-3 pt-1">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
                           <Tag className="w-4 h-4 text-[#DC0101]" />
-                          <h4 className="text-sm font-bold text-white">
+                          <h4 className="text-sm font-bold text-zinc-900 dark:text-white">
                             More from {selectedOffer.businessName}
                           </h4>
                         </div>
                         <button
                           type="button"
                           onClick={() => setActiveTab("offers")}
-                          className="bg-[#27272A] hover:bg-zinc-700 text-[#DC0101] font-bold text-[11px] px-2.5 py-1 rounded-full flex items-center gap-1 transition-colors cursor-pointer"
+                          className="bg-red-50 dark:bg-[#27272A] hover:bg-red-100 dark:hover:bg-zinc-700 text-[#DC0101] font-bold text-[11px] px-2.5 py-1 rounded-full flex items-center gap-1 transition-colors cursor-pointer"
                         >
                           <span>View Store ({storeOffers.length})</span>
                           <ChevronRight className="w-3 h-3" />
@@ -480,10 +486,10 @@ export default function OfferDetailModal() {
                             <div
                               key={otherOffer.id}
                               onClick={() => openOfferDetails(otherOffer)}
-                              className="bg-[#1E1E1E] hover:bg-[#252529] border border-zinc-800 rounded-2xl p-2.5 flex items-center justify-between gap-3 cursor-pointer transition-all active:scale-[0.99] group"
+                              className="bg-zinc-50 dark:bg-[#1E1E1E] hover:bg-zinc-100 dark:hover:bg-[#252529] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-2.5 flex items-center justify-between gap-3 cursor-pointer transition-all active:scale-[0.99] group"
                             >
                               {/* Left Thumbnail Image with Discount Badge */}
-                              <div className="relative w-[76px] h-[76px] rounded-xl overflow-hidden bg-zinc-900 shrink-0">
+                              <div className="relative w-[76px] h-[76px] rounded-xl overflow-hidden bg-zinc-200 dark:bg-zinc-900 shrink-0">
                                 <img
                                   src={otherOffer.businessLogo || "https://images.unsplash.com/photo-1560066984-138dadb4c035?w=200&auto=format&fit=crop&q=80"}
                                   alt={otherOffer.title}
@@ -496,10 +502,10 @@ export default function OfferDetailModal() {
 
                               {/* Middle Details */}
                               <div className="flex-1 min-w-0 pr-1">
-                                <h5 className="text-xs sm:text-sm font-bold text-white truncate group-hover:text-red-400 transition-colors">
+                                <h5 className="text-xs sm:text-sm font-bold text-zinc-900 dark:text-white truncate group-hover:text-[#DC0101] transition-colors">
                                   {otherOffer.title}
                                 </h5>
-                                <p className="text-[11px] text-zinc-400 mt-0.5 truncate">
+                                <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5 truncate">
                                   {otherOffer.subTitle || "On beauty parlour saloon"}
                                 </p>
                                 <div className="flex items-center gap-2 mt-1.5">
@@ -513,7 +519,7 @@ export default function OfferDetailModal() {
                               </div>
 
                               {/* Right Chevron Action Button */}
-                              <div className="w-8 h-8 rounded-full bg-white flex items-center justify-center text-[#DC0101] shadow-md shrink-0 group-hover:scale-105 transition-transform">
+                              <div className="w-8 h-8 rounded-full bg-white border border-zinc-200 dark:border-transparent flex items-center justify-center text-[#DC0101] shadow-sm shrink-0 group-hover:scale-105 transition-transform">
                                 <ChevronRight className="w-4 h-4 text-[#DC0101]" />
                               </div>
                             </div>
@@ -530,7 +536,7 @@ export default function OfferDetailModal() {
                 <div className="space-y-3.5 py-1">
                   <div className="flex items-center gap-2">
                     <Ticket className="w-5 h-5 text-[#DC0101]" />
-                    <h3 className="text-base font-bold text-white">
+                    <h3 className="text-base font-bold text-zinc-900 dark:text-white">
                       Exclusive Vouchers for {selectedOffer.businessName}
                     </h3>
                   </div>
@@ -540,16 +546,16 @@ export default function OfferDetailModal() {
                       {storeBusiness.vouchers.map((vouch) => (
                         <div
                           key={vouch.id}
-                          className="bg-[#202024] border border-dashed border-red-500/40 rounded-2xl p-4 flex items-center justify-between gap-3 shadow-sm"
+                          className="bg-zinc-50 dark:bg-[#202024] border border-dashed border-red-500/40 rounded-2xl p-4 flex items-center justify-between gap-3 shadow-sm"
                         >
                           <div className="space-y-1">
                             <span className="bg-[#DC0101] text-white text-[10px] font-black uppercase px-2 py-0.5 rounded-full">
                               {vouch.discount}
                             </span>
-                            <h4 className="text-sm font-bold text-white pt-1">
+                            <h4 className="text-sm font-bold text-zinc-900 dark:text-white pt-1">
                               {vouch.title}
                             </h4>
-                            <p className="text-[11px] text-zinc-400">
+                            <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
                               Valid until {vouch.expiry}
                             </p>
                           </div>
@@ -569,10 +575,10 @@ export default function OfferDetailModal() {
                       ))}
                     </div>
                   ) : (
-                    <div className="bg-[#202024] border border-dashed border-zinc-800 rounded-2xl p-6 text-center space-y-2">
-                      <Ticket className="w-8 h-8 text-zinc-500 mx-auto" />
-                      <p className="text-sm font-bold text-zinc-300">No standalone vouchers currently</p>
-                      <p className="text-xs text-zinc-400">Check the Offers tab for instant deals and discounts.</p>
+                    <div className="bg-zinc-50 dark:bg-[#202024] border border-dashed border-zinc-300 dark:border-zinc-800 rounded-2xl p-6 text-center space-y-2">
+                      <Ticket className="w-8 h-8 text-zinc-400 dark:text-zinc-500 mx-auto" />
+                      <p className="text-sm font-bold text-zinc-700 dark:text-zinc-300">No standalone vouchers currently</p>
+                      <p className="text-xs text-zinc-500 dark:text-zinc-400">Check the Offers tab for instant deals and discounts.</p>
                     </div>
                   )}
                 </div>
@@ -585,7 +591,7 @@ export default function OfferDetailModal() {
                   {storeBusiness?.gallery && storeBusiness.gallery.length > 0 && (
                     <div className="grid grid-cols-3 gap-2 rounded-2xl overflow-hidden">
                       {storeBusiness.gallery.slice(0, 3).map((imgUrl, i) => (
-                        <div key={i} className="h-24 bg-zinc-900 overflow-hidden rounded-xl">
+                        <div key={i} className="h-24 bg-zinc-100 dark:bg-zinc-900 overflow-hidden rounded-xl">
                           <img src={imgUrl} alt={`Store photo ${i+1}`} className="w-full h-full object-cover" />
                         </div>
                       ))}
@@ -593,25 +599,25 @@ export default function OfferDetailModal() {
                   )}
 
                   {/* Store Details Card */}
-                  <div className="bg-[#202024] border border-zinc-800 rounded-2xl p-4 space-y-3">
-                    <h3 className="text-base font-bold text-white">
+                  <div className="bg-zinc-50 dark:bg-[#202024] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 space-y-3">
+                    <h3 className="text-base font-bold text-zinc-900 dark:text-white">
                       About {selectedOffer.businessName}
                     </h3>
-                    <p className="text-xs text-zinc-300 leading-relaxed">
+                    <p className="text-xs text-zinc-600 dark:text-zinc-300 leading-relaxed">
                       {storeBusiness?.about || "Premier salon and wellness clinic offering high quality beauty, hair, and spa therapies with verified hygiene standards."}
                     </p>
 
-                    <div className="pt-2 border-t border-zinc-800 space-y-2 text-xs">
-                      <div className="flex items-center gap-2 text-zinc-300">
+                    <div className="pt-2 border-t border-zinc-200 dark:border-zinc-800 space-y-2 text-xs">
+                      <div className="flex items-center gap-2 text-zinc-600 dark:text-zinc-300">
                         <MapPin className="w-4 h-4 text-[#DC0101] shrink-0" />
                         <span>{locationText}</span>
                       </div>
-                      <div className="flex items-center gap-2 text-zinc-300">
-                        <Clock className="w-4 h-4 text-emerald-400 shrink-0" />
+                      <div className="flex items-center gap-2 text-zinc-600 dark:text-zinc-300">
+                        <Clock className="w-4 h-4 text-emerald-500 dark:text-emerald-400 shrink-0" />
                         <span>Open Today: 9:00 AM – 9:00 PM</span>
                       </div>
-                      <div className="flex items-center gap-2 text-zinc-300">
-                        <CheckCircle2 className="w-4 h-4 text-blue-400 shrink-0" />
+                      <div className="flex items-center gap-2 text-zinc-600 dark:text-zinc-300">
+                        <CheckCircle2 className="w-4 h-4 text-blue-500 dark:text-blue-400 shrink-0" />
                         <span>Verified Merchant • Instant Voucher Acceptance</span>
                       </div>
                     </div>
@@ -621,15 +627,15 @@ export default function OfferDetailModal() {
                       <button
                         type="button"
                         onClick={() => window.open(`tel:${storeBusiness?.phone || "+919442218899"}`, "_self")}
-                        className="flex-1 bg-zinc-800 hover:bg-zinc-700 text-white font-bold py-2.5 rounded-xl text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                        className="flex-1 bg-zinc-200/80 dark:bg-zinc-800 hover:bg-zinc-300 dark:hover:bg-zinc-700 text-zinc-900 dark:text-white font-bold py-2.5 rounded-xl text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
                       >
-                        <Phone className="w-3.5 h-3.5 text-emerald-400" />
+                        <Phone className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                         <span>Call Store</span>
                       </button>
                       <button
                         type="button"
                         onClick={handleDirections}
-                        className="flex-1 bg-zinc-800 hover:bg-zinc-700 text-white font-bold py-2.5 rounded-xl text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                        className="flex-1 bg-zinc-200/80 dark:bg-zinc-800 hover:bg-zinc-300 dark:hover:bg-zinc-700 text-zinc-900 dark:text-white font-bold py-2.5 rounded-xl text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
                       >
                         <Navigation className="w-3.5 h-3.5 text-[#DC0101]" />
                         <span>Directions</span>
@@ -643,15 +649,15 @@ export default function OfferDetailModal() {
               {activeTab === "reviews" && (
                 <div className="space-y-4 py-1">
                   {/* Rating Header Card */}
-                  <div className="bg-[#202024] border border-zinc-800 rounded-2xl p-4 flex items-center justify-between">
+                  <div className="bg-zinc-50 dark:bg-[#202024] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 flex items-center justify-between">
                     <div>
-                      <span className="text-3xl font-black text-white">{ratingText}</span>
+                      <span className="text-3xl font-black text-zinc-900 dark:text-white">{ratingText}</span>
                       <div className="flex items-center gap-1 text-[#00A86B] mt-1">
                         {[1, 2, 3, 4, 5].map((s) => (
                           <Star key={s} className="w-3.5 h-3.5 fill-current" />
                         ))}
                       </div>
-                      <p className="text-[11px] text-zinc-400 mt-1">
+                      <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-1">
                         Based on {reviewsCountText} verified ratings
                       </p>
                     </div>
@@ -665,17 +671,17 @@ export default function OfferDetailModal() {
                   {/* Reviews List */}
                   <div className="space-y-3">
                     {localReviews.map((rev, i) => (
-                      <div key={i} className="bg-[#1E1E1E] border border-zinc-800 rounded-2xl p-3.5 space-y-1.5">
+                      <div key={i} className="bg-zinc-50 dark:bg-[#1E1E1E] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-3.5 space-y-1.5">
                         <div className="flex items-center justify-between">
-                          <span className="text-xs font-bold text-white">{rev.username}</span>
-                          <span className="text-[10px] text-zinc-400">{rev.date}</span>
+                          <span className="text-xs font-bold text-zinc-900 dark:text-white">{rev.username}</span>
+                          <span className="text-[10px] text-zinc-500 dark:text-zinc-400">{rev.date}</span>
                         </div>
                         <div className="flex items-center gap-1 text-amber-400">
                           {Array.from({ length: rev.rating }).map((_, s) => (
                             <Star key={s} className="w-3 h-3 fill-current" />
                           ))}
                         </div>
-                        <p className="text-xs text-zinc-300 leading-relaxed">
+                        <p className="text-xs text-zinc-600 dark:text-zinc-300 leading-relaxed">
                           {rev.text}
                         </p>
                       </div>
@@ -683,15 +689,15 @@ export default function OfferDetailModal() {
                   </div>
 
                   {/* Add Review Form */}
-                  <form onSubmit={handleAddReview} className="bg-[#202024] border border-zinc-800 rounded-2xl p-3.5 space-y-2.5">
-                    <h5 className="text-xs font-bold text-white">Write a Review</h5>
+                  <form onSubmit={handleAddReview} className="bg-zinc-50 dark:bg-[#202024] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-3.5 space-y-2.5">
+                    <h5 className="text-xs font-bold text-zinc-900 dark:text-white">Write a Review</h5>
                     <div className="flex items-center gap-1">
                       {[1, 2, 3, 4, 5].map((s) => (
                         <Star
                           key={s}
                           onClick={() => setNewReviewRating(s)}
                           className={`w-4 h-4 cursor-pointer transition-colors ${
-                            s <= newReviewRating ? "text-amber-400 fill-amber-400" : "text-zinc-600"
+                            s <= newReviewRating ? "text-amber-400 fill-amber-400" : "text-zinc-300 dark:text-zinc-600"
                           }`}
                         />
                       ))}
@@ -701,7 +707,7 @@ export default function OfferDetailModal() {
                       value={newReviewText}
                       onChange={(e) => setNewReviewText(e.target.value)}
                       placeholder="Share your experience..."
-                      className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-[#DC0101]"
+                      className="w-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-900 dark:text-white placeholder-zinc-400 dark:placeholder-zinc-500 focus:outline-none focus:border-[#DC0101]"
                     />
                     <button
                       type="submit"
@@ -718,11 +724,11 @@ export default function OfferDetailModal() {
             {/* ======================================================== */}
             {/* FIXED BOTTOM SECTION (Action Buttons + Store Nav Bar)    */}
             {/* ======================================================== */}
-            <div className="p-3 sm:p-4 bg-[#18181B] border-t border-zinc-800/90 space-y-2.5">
+            <div className="p-3 sm:p-4 bg-white dark:bg-[#18181B] border-t border-zinc-200 dark:border-zinc-800/90 space-y-2.5">
               
               {/* Row 1: Action Buttons (Directions + Add to Cart) */}
               <div className="flex items-center gap-2.5">
-                {/* Directions Button (Red outlined matching screenshot) */}
+                {/* Directions Button */}
                 <button
                   type="button"
                   onClick={handleDirections}
@@ -732,7 +738,7 @@ export default function OfferDetailModal() {
                   <span>Directions</span>
                 </button>
 
-                {/* Add to Cart Button (Solid Red matching screenshot) */}
+                {/* Add to Cart Button */}
                 <button
                   type="button"
                   onClick={handleAddToCart}
@@ -753,7 +759,7 @@ export default function OfferDetailModal() {
               </div>
 
               {/* Row 2: Store Navigation Bar ([Offers] [Vouchers] [About Store] [Reviews]) */}
-              <div className="bg-[#1E1E1E] border border-[#DC0101] rounded-2xl p-1 grid grid-cols-4 gap-1 text-center shadow-md">
+              <div className="bg-zinc-50 dark:bg-[#1E1E1E] border border-[#DC0101] rounded-2xl p-1 grid grid-cols-4 gap-1 text-center shadow-sm">
                 
                 {/* Tab: Offers */}
                 <button
@@ -762,7 +768,7 @@ export default function OfferDetailModal() {
                   className={`py-1.5 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all ${
                     activeTab === "offers" 
                       ? "text-[#DC0101] font-bold" 
-                      : "text-zinc-400 hover:text-white font-medium"
+                      : "text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white font-medium"
                   }`}
                 >
                   <Tag className={`w-4 h-4 ${activeTab === "offers" ? "text-[#DC0101] fill-current" : ""}`} />
@@ -776,7 +782,7 @@ export default function OfferDetailModal() {
                   className={`py-1.5 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all ${
                     activeTab === "vouchers" 
                       ? "text-[#DC0101] font-bold" 
-                      : "text-zinc-400 hover:text-white font-medium"
+                      : "text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white font-medium"
                   }`}
                 >
                   <Ticket className={`w-4 h-4 ${activeTab === "vouchers" ? "text-[#DC0101] fill-current" : ""}`} />
@@ -790,7 +796,7 @@ export default function OfferDetailModal() {
                   className={`py-1.5 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all ${
                     activeTab === "about" 
                       ? "text-[#DC0101] font-bold" 
-                      : "text-zinc-400 hover:text-white font-medium"
+                      : "text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white font-medium"
                   }`}
                 >
                   <Store className={`w-4 h-4 ${activeTab === "about" ? "text-[#DC0101] fill-current" : ""}`} />
@@ -804,7 +810,7 @@ export default function OfferDetailModal() {
                   className={`py-1.5 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all ${
                     activeTab === "reviews" 
                       ? "text-[#DC0101] font-bold" 
-                      : "text-zinc-400 hover:text-white font-medium"
+                      : "text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white font-medium"
                   }`}
                 >
                   <Star className={`w-4 h-4 ${activeTab === "reviews" ? "text-[#DC0101] fill-current" : ""}`} />
