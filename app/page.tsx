@@ -608,32 +608,87 @@ export default function AppHome() {
             </div>
           )}
 
-          {/* ── 6. SECTION 3: SAVE MORE WITH COUPONS! (Matching Mobile App _CouponSavingsBanner) ── */}
+          {/* ── 6. SECTION 3: SAVE MORE WITH COUPONS! / SECONDARY PROMO CAROUSEL (Matching Mobile App _CouponSavingsBanner) ── */}
           {isAll && (
-            <section className="rounded-3xl p-5 sm:p-7 bg-gradient-to-r from-red-600 via-rose-600 to-amber-600 text-white shadow-lg relative overflow-hidden">
-              <div className="relative z-10 max-w-2xl space-y-2">
-                <span className="text-[10px] font-black uppercase tracking-widest bg-white/20 px-3 py-1 rounded-full backdrop-blur-xs">
-                  Exclusive Savings
-                </span>
-                <h3 className="text-xl sm:text-3xl font-black tracking-tight">
-                  Save More with Verified Coupons!
-                </h3>
-                <p className="text-xs sm:text-sm text-white/90 font-medium leading-relaxed">
-                  Claim discount coupons & exclusive gift vouchers for your favourite French bistros, beachside resorts, and wellness spas.
-                </p>
-                <div className="pt-2 flex items-center gap-3">
-                  <button
-                    onClick={() => setTab("categories")}
-                    className="bg-white text-zinc-900 hover:bg-white/90 font-black text-xs px-5 py-2.5 rounded-full shadow-md transition-all active:scale-95 cursor-pointer"
-                  >
-                    Browse All Vouchers
-                  </button>
-                  <span className="text-xs font-bold text-white/80">
-                    Instant 1-Click Code Copy
-                  </span>
+            promoBanners.length > 0 ? (
+              <section className="space-y-2.5">
+                <div className="relative w-full h-36 sm:h-44 md:h-52 rounded-3xl overflow-hidden shadow-lg border border-zinc-200/80 dark:border-[#27272A] group cursor-pointer bg-zinc-900">
+                  {(() => {
+                    const activePromo = promoBanners[promoCarouselIndex % promoBanners.length] || promoBanners[0];
+                    return (
+                      <div
+                        className="w-full h-full relative"
+                        onClick={() => {
+                          if (activePromo.redirectType === "store" && activePromo.targetShopId) {
+                            openShopDetails(activePromo.targetShopId);
+                          } else if (activePromo.targetOfferId) {
+                            const matched = offers.find((o) => o.id === activePromo.targetOfferId);
+                            if (matched) openOfferDetails(matched);
+                            else setTab("categories");
+                          } else if (activePromo.targetShopId) {
+                            openShopDetails(activePromo.targetShopId);
+                          } else {
+                            setTab("categories");
+                          }
+                        }}
+                      >
+                        <img
+                          src={activePromo.imageUrl}
+                          alt="Promotional Offer"
+                          className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.02]"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent pointer-events-none" />
+                      </div>
+                    );
+                  })()}
+
+                  {promoBanners.length > 1 && (
+                    <div className="absolute bottom-3 inset-x-0 flex items-center justify-center gap-1.5 z-10">
+                      {promoBanners.map((p, idx) => (
+                        <button
+                          key={p.id}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setPromoCarouselIndex(idx);
+                          }}
+                          className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                            idx === promoCarouselIndex % promoBanners.length
+                              ? "w-5 bg-[#DC0101]"
+                              : "w-1.5 bg-white/70 hover:bg-white"
+                          }`}
+                          aria-label={`Promo slide ${idx + 1}`}
+                        />
+                      ))}
+                    </div>
+                  )}
                 </div>
-              </div>
-            </section>
+              </section>
+            ) : (
+              <section className="rounded-3xl p-5 sm:p-7 bg-gradient-to-r from-red-600 via-rose-600 to-amber-600 text-white shadow-lg relative overflow-hidden">
+                <div className="relative z-10 max-w-2xl space-y-2">
+                  <span className="text-[10px] font-black uppercase tracking-widest bg-white/20 px-3 py-1 rounded-full backdrop-blur-xs">
+                    Exclusive Savings
+                  </span>
+                  <h3 className="text-xl sm:text-3xl font-black tracking-tight">
+                    Save More with Verified Coupons!
+                  </h3>
+                  <p className="text-xs sm:text-sm text-white/90 font-medium leading-relaxed">
+                    Claim discount coupons & exclusive gift vouchers for your favourite French bistros, beachside resorts, and wellness spas.
+                  </p>
+                  <div className="pt-2 flex items-center gap-3">
+                    <button
+                      onClick={() => setTab("categories")}
+                      className="bg-white text-zinc-900 hover:bg-white/90 font-black text-xs px-5 py-2.5 rounded-full shadow-md transition-all active:scale-95 cursor-pointer"
+                    >
+                      Browse All Vouchers
+                    </button>
+                    <span className="text-xs font-bold text-white/80">
+                      Instant 1-Click Code Copy
+                    </span>
+                  </div>
+                </div>
+              </section>
+            )
           )}
 
           {/* ── 7. SECTION 4: TRENDING NOW (Matching Mobile App _TrendingNowSection) ── */}

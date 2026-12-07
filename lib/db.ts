@@ -1740,6 +1740,8 @@ export interface PromoBanner {
   id: string;
   imageUrl: string;
   targetOfferId?: string;
+  targetShopId?: string;
+  redirectType?: string;
   externalUrl?: string;
   isActive: boolean;
   targetScreen?: "home" | "category";
@@ -1857,6 +1859,21 @@ export const getCategoriesFromFirebase = async (): Promise<Category[]> => {
     }
 
     if (liveCategories.length > 0) {
+      // Match mobile app categories_provider.dart sorting:
+      // OFFICIAL_CATEGORIES order first, then any extra categories alphabetically.
+      liveCategories.sort((a, b) => {
+        const aIdx = OFFICIAL_CATEGORIES.findIndex(
+          (m) => m.id.toLowerCase() === a.id.toLowerCase() || m.name.toLowerCase().trim() === a.name.toLowerCase().trim()
+        );
+        const bIdx = OFFICIAL_CATEGORIES.findIndex(
+          (m) => m.id.toLowerCase() === b.id.toLowerCase() || m.name.toLowerCase().trim() === b.name.toLowerCase().trim()
+        );
+        if (aIdx >= 0 && bIdx >= 0) return aIdx - bIdx;
+        if (aIdx >= 0) return -1;
+        if (bIdx >= 0) return 1;
+        return a.name.localeCompare(b.name);
+      });
+
       cachedCategories = liveCategories;
       lastCategoriesFetchTimestamp = now;
       if (typeof window !== "undefined") {
@@ -1872,56 +1889,153 @@ export const getCategoriesFromFirebase = async (): Promise<Category[]> => {
   }
 };
 
+const isBannerDateLive = (startDate: any, endDate: any): boolean => {
+  const now = Date.now();
+  const toMs = (val: any): number | null => {
+    if (!val) return null;
+    if (typeof val === "object" && typeof val.toDate === "function") return val.toDate().getTime();
+    if (typeof val === "object" && typeof val.seconds === "number") return val.seconds * 1000;
+    const parsed = Date.parse(String(val));
+    return Number.isNaN(parsed) ? null : parsed;
+  };
+  const startMs = toMs(startDate);
+  const endMs = toMs(endDate);
+  if (startMs !== null && now < startMs) return false;
+  if (endMs !== null && now > endMs) return false;
+  return true;
+};
+
 export const getBannersFromFirebase = async (): Promise<AppBanner[]> => {
-  let banners: AppBanner[] = [];
+  const campaignsList: AppBanner[] = [];
+  const bannersList: AppBanner[] = [];
   try {
-    const querySnapshot = await getDocs(collection(db, "banners"));
-    querySnapshot.forEach((doc: any) => {
-      const data = doc.data();
-      if (data.isActive !== false) {
-        banners.push({
-          id: doc.id,
-          imageUrl: data.imageUrl || "https://images.unsplash.com/photo-1498049794561-7780e7231661?w=800",
-          title: data.title || "Special Offer",
-          subtitle: data.subtitle || "Exclusive deals for you",
-          targetOfferId: data.targetOfferId,
-          externalUrl: data.externalUrl,
-          isActive: data.isActive ?? true,
-          targetScreen: data.targetScreen,
-          categoryId: data.categoryId,
-          categoryName: data.categoryName
-        });
-      }
-    });
+    const [bannersRes, campRes] = await Promise.allSettled([
+      withTimeout(getDocs(collection(db, "banners")), 8000, null as any),
+      withTimeout(getDocs(collection(db, "campaigns")), 8000, null as any),
+    ]);
+
+    if (campRes.status === "fulfilled" && campRes.value && campRes.value.forEach) {
+      campRes.value.forEach((doc: any) => {
+        const data = doc.data();
+        const isPaid = (data.paymentStatus || "").toLowerCase() === "paid";
+        const status = (data.status || "").toLowerCase();
+        const isActiveOrApproved = status === "active" || status === "approved";
+        if (!isBannerDateLive(data.startDate, data.endDate)) return;
+
+        if (isPaid && isActiveOrApproved && data.adType === "Main Carousel Ad") {
+          campaignsList.push({
+            id: `camp_${doc.id}`,
+            imageUrl: data.adImageUrl || data.imageUrl || "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=800",
+            title: data.businessName || data.title || "Featured Merchant Offer",
+            subtitle: data.notes || data.subtitle || "Special Promotion",
+            targetOfferId: data.targetOfferId || "",
+            targetShopId: data.targetShopId || data.businessId || "",
+            isActive: true,
+            targetScreen: "home"
+          });
+        }
+      });
+    }
+
+    if (bannersRes.status === "fulfilled" && bannersRes.value && bannersRes.value.forEach) {
+      bannersRes.value.forEach((doc: any) => {
+        const data = doc.data();
+        if (data.isActive !== false && data.targetScreen !== "category" && isBannerDateLive(data.startDate, data.endDate)) {
+          bannersList.push({
+            id: doc.id,
+            imageUrl: data.imageUrl || "https://images.unsplash.com/photo-1498049794561-7780e7231661?w=800",
+            title: data.title || "Special Offer",
+            subtitle: data.subtitle || "Exclusive deals for you",
+            targetOfferId: data.targetOfferId || "",
+            targetShopId: data.targetShopId || "",
+            externalUrl: data.externalUrl,
+            isActive: true,
+            targetScreen: data.targetScreen,
+            categoryId: data.categoryId,
+            categoryName: data.categoryName
+          });
+        }
+      });
+    }
   } catch {
     // Graceful fallback when offline or unauthenticated
   }
-  return banners;
+
+  const cleanId = (rawId: string) => rawId.replace(/^camp_/, "");
+  const combined: AppBanner[] = [...campaignsList];
+  for (const b of bannersList) {
+    const bClean = cleanId(b.id);
+    if (!combined.some((x) => cleanId(x.id) === bClean)) {
+      combined.push(b);
+    }
+  }
+  return combined.slice(0, 5);
 };
 
 export const getPromoBannersFromFirebase = async (): Promise<PromoBanner[]> => {
-  let banners: PromoBanner[] = [];
+  const campaignsList: PromoBanner[] = [];
+  const promoList: PromoBanner[] = [];
   try {
-    const querySnapshot = await getDocs(collection(db, "promo_banners"));
-    querySnapshot.forEach((doc: any) => {
-      const data = doc.data();
-      if (data.isActive !== false) {
-        banners.push({
-          id: doc.id,
-          imageUrl: data.imageUrl || "https://images.unsplash.com/photo-1556228720-195a672e8a03?w=800",
-          targetOfferId: data.targetOfferId,
-          externalUrl: data.externalUrl,
-          isActive: data.isActive ?? true,
-          targetScreen: data.targetScreen,
-          categoryId: data.categoryId,
-          categoryName: data.categoryName
-        });
-      }
-    });
+    const [promoRes, campRes] = await Promise.allSettled([
+      withTimeout(getDocs(collection(db, "promo_banners")), 8000, null as any),
+      withTimeout(getDocs(collection(db, "campaigns")), 8000, null as any),
+    ]);
+
+    if (campRes.status === "fulfilled" && campRes.value && campRes.value.forEach) {
+      campRes.value.forEach((doc: any) => {
+        const data = doc.data();
+        const isPaid = (data.paymentStatus || "").toLowerCase() === "paid";
+        const status = (data.status || "").toLowerCase();
+        const isActiveOrApproved = status === "active" || status === "approved";
+        if (!isBannerDateLive(data.startDate, data.endDate)) return;
+
+        if (isPaid && isActiveOrApproved && data.adType === "Secondary Carousel Ad") {
+          campaignsList.push({
+            id: `promo_camp_${doc.id}`,
+            imageUrl: data.adImageUrl || data.imageUrl || "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=800",
+            targetOfferId: data.targetOfferId || "",
+            targetShopId: data.targetShopId || data.businessId || "",
+            redirectType: data.redirectType || "offer",
+            isActive: true,
+            targetScreen: "home"
+          });
+        }
+      });
+    }
+
+    if (promoRes.status === "fulfilled" && promoRes.value && promoRes.value.forEach) {
+      promoRes.value.forEach((doc: any) => {
+        const data = doc.data();
+        if (doc.id.startsWith("promo_camp_") || data.isCampaignAd === true) return;
+        if (data.isActive !== false && data.targetScreen !== "category" && isBannerDateLive(data.startDate, data.endDate)) {
+          promoList.push({
+            id: doc.id,
+            imageUrl: data.imageUrl || "https://images.unsplash.com/photo-1556228720-195a672e8a03?w=800",
+            targetOfferId: data.targetOfferId || "",
+            targetShopId: data.targetShopId || "",
+            redirectType: data.redirectType || "offer",
+            externalUrl: data.externalUrl,
+            isActive: true,
+            targetScreen: data.targetScreen,
+            categoryId: data.categoryId,
+            categoryName: data.categoryName
+          });
+        }
+      });
+    }
   } catch {
     // Graceful fallback when offline or unauthenticated
   }
-  return banners;
+
+  const cleanId = (rawId: string) => rawId.replace(/^promo_camp_/, "").replace(/^promo_/, "");
+  const combined: PromoBanner[] = [...campaignsList];
+  for (const b of promoList) {
+    const bClean = cleanId(b.id);
+    if (!combined.some((x) => cleanId(x.id) === bClean)) {
+      combined.push(b);
+    }
+  }
+  return combined.slice(0, 5);
 };
 
 // In-memory cache for Category Banners
