@@ -1,5 +1,5 @@
 import { db } from "./firebase";
-import { collection, addDoc, getDocs, query, where, limit } from "@firebase/firestore";
+import { collection, addDoc, getDocs, getDoc, doc, documentId, query, where, limit } from "@firebase/firestore";
 
 export interface Offer {
   id: string;
@@ -1320,7 +1320,7 @@ export function mapFirestoreOffer(docId: string, data: any): Offer {
     subcategory: data.subcategory || data.subCategory || data.sub_category || "",
     location: data.shopAddress || data.location || "Puducherry",
     isTopOffer: Boolean(data.isFeatured || data.isTopOffer),
-    isCoupon: true,
+    isCoupon: Boolean((data.promoCode && String(data.promoCode).trim()) || (data.code && String(data.code).trim())),
     isNewArrival: true,
     expiryDate: expiryStr || "2026-12-31",
     originalPrice: origPriceVal,
@@ -2366,6 +2366,56 @@ export const getBrandsFromFirebase = async (): Promise<Brand[]> => {
     // Graceful fallback when offline or unauthenticated
   }
   return cachedBrands.length > 0 ? cachedBrands : brands;
+};
+
+let cachedTrendingVouchers: Offer[] = [];
+let lastTrendingVouchersTimestamp = 0;
+
+export const getTrendingVouchersFromFirebase = async (): Promise<Offer[]> => {
+  const now = Date.now();
+  if (cachedTrendingVouchers.length > 0 && now - lastTrendingVouchersTimestamp < 60000) {
+    return cachedTrendingVouchers;
+  }
+
+  try {
+    const settingsSnap = await withTimeout(getDoc(doc(db, "settings", "trending")), 6000, null as any);
+    if (!settingsSnap || !settingsSnap.exists()) {
+      return cachedTrendingVouchers;
+    }
+
+    const ids: string[] = Array.isArray(settingsSnap.data()?.trendingVoucherIds)
+      ? settingsSnap.data().trendingVoucherIds.filter((id: any) => typeof id === "string" && id.trim().length > 0)
+      : [];
+
+    if (ids.length === 0) return cachedTrendingVouchers;
+
+    const batchIds = ids.slice(0, 10);
+    const snap = await withTimeout(
+      getDocs(query(collection(db, "offers"), where(documentId(), "in", batchIds))),
+      6000,
+      null as any
+    );
+
+    if (snap && snap.forEach) {
+      const map = new Map<string, Offer>();
+      snap.forEach((d: any) => {
+        const data = d.data();
+        if (data.promoCode && String(data.promoCode).trim().length > 0) {
+          map.set(d.id, mapFirestoreOffer(d.id, data));
+        }
+      });
+
+      const ordered = batchIds.map((id) => map.get(id)).filter((o): o is Offer => Boolean(o));
+      if (ordered.length > 0) {
+        cachedTrendingVouchers = ordered;
+        lastTrendingVouchersTimestamp = now;
+        return ordered;
+      }
+    }
+  } catch {
+    // Graceful fallback
+  }
+  return cachedTrendingVouchers;
 };
 
 export interface ConvenienceFeeConfig {

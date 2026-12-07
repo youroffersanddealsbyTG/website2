@@ -9,6 +9,7 @@ import {
   getBannersFromFirebase,
   getPromoBannersFromFirebase,
   getHotspotsFromFirebase,
+  getTrendingVouchersFromFirebase,
   OFFICIAL_CATEGORIES,
   Offer, 
   Category, 
@@ -141,6 +142,7 @@ export default function AppHome() {
   const [banners, setBanners] = useState<AppBanner[]>([]);
   const [promoBanners, setPromoBanners] = useState<PromoBanner[]>([]);
   const [hotspots, setHotspots] = useState<Hotspot[]>([]);
+  const [trendingVouchers, setTrendingVouchers] = useState<Offer[]>([]);
   const activeSubCategory = selectedSubCategory || "All";
   const setActiveSubCategory = (sub: string) => setSelectedSubCategory(sub);
   const [referralCopied, setReferralCopied] = useState(false);
@@ -154,6 +156,7 @@ export default function AppHome() {
     getBannersFromFirebase().then(setBanners);
     getPromoBannersFromFirebase().then(setPromoBanners);
     getHotspotsFromFirebase().then(setHotspots);
+    getTrendingVouchersFromFirebase().then(setTrendingVouchers);
   }, []);
 
   // Auto-scroll promo banner carousel
@@ -227,7 +230,32 @@ export default function AppHome() {
   }, [offers]);
 
   const availableVouchers = useMemo(() => {
-    return offers.filter((o) => Boolean(o.isCoupon) || Boolean(o.code));
+    if (trendingVouchers.length > 0) return trendingVouchers;
+    return offers.filter((o) => Boolean(o.isCoupon) && Boolean(o.code));
+  }, [trendingVouchers, offers]);
+
+  const highestOffers = useMemo(() => {
+    const parsePct = (o: Offer) => {
+      const m = (o.discount || "").match(/(\d+)\s*%/);
+      if (m) return parseInt(m[1], 10);
+      if (o.originalPrice && o.ouiyaPrice && o.originalPrice > o.ouiyaPrice) {
+        return Math.round(((o.originalPrice - o.ouiyaPrice) / o.originalPrice) * 100);
+      }
+      return 0;
+    };
+    return offers
+      .filter((o) => !o.isCoupon)
+      .slice()
+      .sort((a, b) => parsePct(b) - parsePct(a))
+      .slice(0, 10);
+  }, [offers]);
+
+  const bestPriceOffers = useMemo(() => {
+    return offers
+      .filter((o) => !o.isCoupon && (o.ouiyaPrice ?? 0) > 0)
+      .slice()
+      .sort((a, b) => (a.ouiyaPrice ?? 999999) - (b.ouiyaPrice ?? 999999))
+      .slice(0, 10);
   }, [offers]);
 
   // Active Category document from Firestore categories
@@ -702,11 +730,11 @@ export default function AppHome() {
 
           {/* ── 8. SECTION 5: TRENDING VOUCHERS (Matching Mobile App _TrendingVouchersSection) ── */}
           {isAll && availableVouchers.length > 0 && (
-            <section className="space-y-4 pt-2">
+            <section className="space-y-3.5 pt-2">
               <div className="flex justify-between items-center border-b border-zinc-200/80 dark:border-zinc-800/80 pb-2.5">
                 <div>
                   <h2 className="text-lg sm:text-xl font-black text-zinc-900 dark:text-white flex items-center gap-2 tracking-tight">
-                    <Ticket className="w-5 h-5 text-indigo-500" />
+                    <Ticket className="w-5 h-5 text-[#DC0101]" />
                     <span>Trending Vouchers</span>
                   </h2>
                   <p className="text-xs text-zinc-500 dark:text-zinc-400 font-medium">
@@ -717,30 +745,105 @@ export default function AppHome() {
                   onClick={() => setTab("categories")}
                   className="text-xs font-black text-[#DC0101] hover:underline flex items-center gap-1 cursor-pointer shrink-0"
                 >
-                  <span>See All Vouchers</span>
+                  <span>View All</span>
                   <ChevronRight className="w-4 h-4" />
                 </button>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                {availableVouchers.slice(0, 4).map((vouch, idx) => {
-                  const gradients = [
-                    "bg-gradient-to-r from-red-600 via-rose-600 to-red-700",
-                    "bg-gradient-to-r from-blue-700 via-indigo-700 to-blue-850",
-                    "bg-gradient-to-r from-purple-700 via-violet-700 to-purple-850",
-                    "bg-gradient-to-r from-emerald-700 via-teal-700 to-emerald-850"
+              <div className="flex items-center gap-3 overflow-x-auto no-scrollbar pb-2 px-1">
+                {availableVouchers.slice(0, 10).map((vouch, idx) => {
+                  const gradientPairs: [string, string][] = [
+                    ["#880000", "#DC0101"],
+                    ["#1E3A8A", "#2563EB"],
+                    ["#581C87", "#7C3AED"],
                   ];
+                  const rawDisc = (vouch.discount || "50% OFF").trim();
+                  const discountLabel = rawDisc.toUpperCase().startsWith("FLAT")
+                    ? rawDisc.toUpperCase()
+                    : `FLAT ${rawDisc.toUpperCase()}`;
+                  const conditionLabel = vouch.originalPrice
+                    ? `On orders above ₹${vouch.originalPrice}`
+                    : (vouch.applicableOn || "Valid on in-store orders");
+
                   return (
                     <VoucherCard
                       key={vouch.id}
-                      storeName={vouch.businessName}
-                      discountText={vouch.discount || "SPECIAL OFFER"}
-                      conditionText={vouch.applicableOn || vouch.aboutOffer || "Valid on in-store orders"}
-                      promoCode={vouch.code || "OUIYADEAL"}
-                      gradient={gradients[idx % gradients.length]}
+                      storeName={vouch.businessName || "Exclusive Deal"}
+                      discountText={discountLabel}
+                      conditionText={conditionLabel}
+                      promoCode={vouch.code || "SAVE50"}
+                      gradientColors={gradientPairs[idx % gradientPairs.length]}
                     />
                   );
                 })}
+              </div>
+            </section>
+          )}
+
+          {/* ── 8b. HIGHEST OFFERS SECTION (Sorted by Highest Discount %) ── */}
+          {isAll && highestOffers.length > 0 && (
+            <section className="space-y-4 pt-2">
+              <div className="flex justify-between items-center border-b border-zinc-200/80 dark:border-zinc-800/80 pb-2.5">
+                <div>
+                  <h2 className="text-lg sm:text-xl font-black text-zinc-900 dark:text-white flex items-center gap-2 tracking-tight">
+                    <Flame className="w-5 h-5 text-[#DC0101]" />
+                    <span>Highest Offers</span>
+                  </h2>
+                  <p className="text-xs text-zinc-500 dark:text-zinc-400 font-medium">
+                    Biggest percentage discounts available right now in Pondicherry
+                  </p>
+                </div>
+                <button
+                  onClick={() => setTab("categories")}
+                  className="text-xs font-black text-[#DC0101] hover:underline flex items-center gap-1 cursor-pointer shrink-0"
+                >
+                  <span>See All</span>
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5 sm:gap-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 px-1 sm:px-0">
+                {highestOffers.map((offer) => (
+                  <OfferCard
+                    key={offer.id}
+                    offer={offer}
+                    onViewOffer={(o) => openOfferDetails(o)}
+                  />
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* ── 8c. BEST PRICE OFFERS SECTION (Sorted by Lowest Deal Price) ── */}
+          {isAll && bestPriceOffers.length > 0 && (
+            <section className="space-y-4 pt-2">
+              <div className="flex justify-between items-center border-b border-zinc-200/80 dark:border-zinc-800/80 pb-2.5">
+                <div>
+                  <h2 className="text-lg sm:text-xl font-black text-zinc-900 dark:text-white flex items-center gap-2 tracking-tight">
+                    <Tag className="w-5 h-5 text-emerald-600" />
+                    <span>Best Price Offers</span>
+                  </h2>
+                  <p className="text-xs text-zinc-500 dark:text-zinc-400 font-medium">
+                    Top budget-friendly deals starting at the lowest prices
+                  </p>
+                </div>
+                <button
+                  onClick={() => setTab("categories")}
+                  className="text-xs font-black text-[#DC0101] hover:underline flex items-center gap-1 cursor-pointer shrink-0"
+                >
+                  <span>See All</span>
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5 sm:gap-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 px-1 sm:px-0">
+                {bestPriceOffers.map((offer) => (
+                  <OfferCard
+                    key={offer.id}
+                    offer={offer}
+                    onViewOffer={(o) => openOfferDetails(o)}
+                  />
+                ))}
               </div>
             </section>
           )}
