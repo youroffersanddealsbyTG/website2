@@ -74,6 +74,8 @@ export default function AuthModal() {
 
   // OTP box refs for auto-focusing
   const otpInputRefs = useRef<(HTMLInputElement | null)[]>([]);
+  const recaptchaContainerRef = useRef<HTMLDivElement | null>(null);
+  const [recaptchaSize, setRecaptchaSize] = useState<"invisible" | "normal">("invisible");
 
   // Completely clean up reCAPTCHA verifier and its DOM container
   const cleanupRecaptcha = () => {
@@ -84,6 +86,9 @@ export default function AuthModal() {
         } catch (_) {}
         window.recaptchaVerifier = null;
       }
+      if (recaptchaContainerRef.current) {
+        recaptchaContainerRef.current.innerHTML = "";
+      }
       const existingContainer = document.getElementById("ouiya-recaptcha-container");
       if (existingContainer) {
         existingContainer.remove();
@@ -91,24 +96,28 @@ export default function AuthModal() {
     }
   };
 
-  // Create a brand-new container and fresh RecaptchaVerifier every time OTP is requested.
-  const setupFreshRecaptcha = async (): Promise<RecaptchaVerifier | null> => {
+  // Create a brand-new container and fresh RecaptchaVerifier inside the modal every time OTP is requested.
+  const setupFreshRecaptcha = async (size: "invisible" | "normal" = recaptchaSize): Promise<RecaptchaVerifier | null> => {
     if (typeof window === "undefined") return null;
 
     // 1. Clear any prior verifier instance
     cleanupRecaptcha();
 
-    // 2. Create an isolated, fresh DOM container (must remain interactable for reCAPTCHA challenges)
+    // 2. Create an isolated, fresh DOM container inside the modal (so challenges stay above backdrop)
     const container = document.createElement("div");
     container.id = "ouiya-recaptcha-container";
-    document.body.appendChild(container);
+    if (recaptchaContainerRef.current) {
+      recaptchaContainerRef.current.appendChild(container);
+    } else {
+      document.body.appendChild(container);
+    }
 
     // 3. Instantiate fresh RecaptchaVerifier on the new DOM node
     try {
       const verifier = new RecaptchaVerifier(auth, container, {
-        size: "invisible",
+        size,
         callback: () => {
-          // reCAPTCHA solved automatically
+          // reCAPTCHA solved
         },
         "expired-callback": () => {
           setErrorMessage("Verification session expired. Please click Send OTP again.");
@@ -187,7 +196,10 @@ export default function AuthModal() {
     setLoading(true);
 
     try {
-      const appVerifier = await setupFreshRecaptcha();
+      const appVerifier =
+        recaptchaSize === "normal" && window.recaptchaVerifier
+          ? window.recaptchaVerifier
+          : await setupFreshRecaptcha(recaptchaSize);
       if (!appVerifier) {
         throw new Error("Unable to initialize security verification. Please check your connection.");
       }
@@ -212,10 +224,16 @@ export default function AuthModal() {
         setErrorMessage(
           "Firebase project is on the Free Spark plan. Real SMS requires the Blaze plan (pay-as-you-go). You can test right now via Instant Test Login!"
         );
+      } else if ((code === "auth/invalid-app-credential" || code === "auth/captcha-check-failed") && recaptchaSize === "invisible") {
+        setRecaptchaSize("normal");
+        setErrorMessage(
+          "Automatic verification failed. Please complete the security check below and click Send OTP again."
+        );
+        await setupFreshRecaptcha("normal");
       } else if (code === "auth/invalid-app-credential") {
         setIsBillingBlocked(true);
         setErrorMessage(
-          "reCAPTCHA/App verification failed for this domain. Ensure this domain is added in Firebase Console → Authentication → Authorized domains, or use Instant Test Login below."
+          "Firebase rejected the app credential for this domain. Verify this domain is in Firebase Console → Authentication → Settings → Authorized domains (e.g., localhost) and Phone Auth is enabled, or use Instant Test Login below."
         );
       } else if (code === "auth/invalid-phone-number") {
         setErrorMessage("Please enter a valid 10-digit mobile number.");
@@ -628,6 +646,12 @@ export default function AuthModal() {
                   />
                 </div>
               </div>
+
+              {/* reCAPTCHA Container inside modal */}
+              <div
+                ref={recaptchaContainerRef}
+                className={recaptchaSize === "normal" ? "flex justify-center pt-1" : "h-0 overflow-hidden"}
+              />
 
               {/* Send OTP Button */}
               <button
