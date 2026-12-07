@@ -215,7 +215,7 @@ export default function AuthModal() {
         otpInputRefs.current[0]?.focus();
       }, 150);
     } catch (err: any) {
-      console.error("Phone Auth Send OTP error:", err);
+      console.warn("Phone Auth Send OTP warning:", err?.code || err?.message || err);
       cleanupRecaptcha();
       
       const code = err?.code || "";
@@ -232,8 +232,11 @@ export default function AuthModal() {
         await setupFreshRecaptcha("normal");
       } else if (code === "auth/invalid-app-credential") {
         setIsBillingBlocked(true);
+        const isLocalhost = typeof window !== "undefined" && window.location.hostname === "localhost";
         setErrorMessage(
-          "Firebase rejected the app credential for this domain. Verify this domain is in Firebase Console → Authentication → Settings → Authorized domains (e.g., localhost) and Phone Auth is enabled, or use Instant Test Login below."
+          isLocalhost
+            ? "Firebase rejected Phone Auth on localhost (auth/invalid-app-credential). Try http://127.0.0.1:3000 (with 127.0.0.1 in Authorized domains), ensure Phone Auth & SMS/Blaze billing are active in Firebase Console, or use Instant Test Login below."
+            : "Firebase rejected the app credential for this domain. Verify Phone Auth is enabled, check API key referrer / App Check settings in Firebase Console, or use Instant Test Login below."
         );
       } else if (code === "auth/invalid-phone-number") {
         setErrorMessage("Please enter a valid 10-digit mobile number.");
