@@ -1807,6 +1807,23 @@ export const resolveCategoryIcon = (categoryName: string): string | null => {
   return null;
 };
 
+// Match mobile app categories_provider.dart sorting:
+// OFFICIAL_CATEGORIES order first, then any extra categories alphabetically.
+const sortCategoriesLikeApp = (list: Category[]): Category[] => {
+  return [...list].sort((a, b) => {
+    const aIdx = OFFICIAL_CATEGORIES.findIndex(
+      (m) => m.id === a.id || m.id.toLowerCase() === a.id.toLowerCase() || m.name.toLowerCase().trim() === a.name.toLowerCase().trim()
+    );
+    const bIdx = OFFICIAL_CATEGORIES.findIndex(
+      (m) => m.id === b.id || m.id.toLowerCase() === b.id.toLowerCase() || m.name.toLowerCase().trim() === b.name.toLowerCase().trim()
+    );
+    if (aIdx >= 0 && bIdx >= 0) return aIdx - bIdx;
+    if (aIdx >= 0) return -1;
+    if (bIdx >= 0) return 1;
+    return a.name < b.name ? -1 : a.name > b.name ? 1 : 0;
+  });
+};
+
 let cachedCategories: Category[] = OFFICIAL_CATEGORIES;
 let lastCategoriesFetchTimestamp = 0;
 const CAT_CACHE_EXPIRY = 60000;
@@ -1817,7 +1834,7 @@ if (typeof window !== "undefined") {
     if (savedCats) {
       const parsed = JSON.parse(savedCats);
       if (Array.isArray(parsed) && parsed.length > 0) {
-        cachedCategories = parsed;
+        cachedCategories = sortCategoriesLikeApp(parsed);
       }
     }
   } catch {}
@@ -1859,29 +1876,16 @@ export const getCategoriesFromFirebase = async (): Promise<Category[]> => {
     }
 
     if (liveCategories.length > 0) {
-      // Match mobile app categories_provider.dart sorting:
-      // OFFICIAL_CATEGORIES order first, then any extra categories alphabetically.
-      liveCategories.sort((a, b) => {
-        const aIdx = OFFICIAL_CATEGORIES.findIndex(
-          (m) => m.id.toLowerCase() === a.id.toLowerCase() || m.name.toLowerCase().trim() === a.name.toLowerCase().trim()
-        );
-        const bIdx = OFFICIAL_CATEGORIES.findIndex(
-          (m) => m.id.toLowerCase() === b.id.toLowerCase() || m.name.toLowerCase().trim() === b.name.toLowerCase().trim()
-        );
-        if (aIdx >= 0 && bIdx >= 0) return aIdx - bIdx;
-        if (aIdx >= 0) return -1;
-        if (bIdx >= 0) return 1;
-        return a.name.localeCompare(b.name);
-      });
+      const sortedCategories = sortCategoriesLikeApp(liveCategories);
 
-      cachedCategories = liveCategories;
+      cachedCategories = sortedCategories;
       lastCategoriesFetchTimestamp = now;
       if (typeof window !== "undefined") {
         try {
-          localStorage.setItem("ouiya_cached_categories", JSON.stringify(liveCategories));
+          localStorage.setItem("ouiya_cached_categories", JSON.stringify(sortedCategories));
         } catch {}
       }
-      return liveCategories;
+      return sortedCategories;
     }
     return cachedCategories;
   } catch {
