@@ -48,6 +48,7 @@ export interface Category {
   name: string;
   iconName: string;
   offersCount: number;
+  sortOrder?: number;
   subcategories?: string[];
   subcategoriesData?: SubCategoryItem[];
 }
@@ -1807,10 +1808,21 @@ export const resolveCategoryIcon = (categoryName: string): string | null => {
   return null;
 };
 
-// Match mobile app categories_provider.dart sorting:
-// OFFICIAL_CATEGORIES order first, then any extra categories alphabetically.
+// Match live Firestore / mobile app ordering:
+// 1. Explicit Firestore sortOrder ascending when present
+// 2. Fallback to OFFICIAL_CATEGORIES order, then alphabetical
 const sortCategoriesLikeApp = (list: Category[]): Category[] => {
   return [...list].sort((a, b) => {
+    const aHasOrder = typeof a.sortOrder === "number" && Number.isFinite(a.sortOrder);
+    const bHasOrder = typeof b.sortOrder === "number" && Number.isFinite(b.sortOrder);
+    if (aHasOrder && bHasOrder) {
+      if (a.sortOrder! !== b.sortOrder!) return a.sortOrder! - b.sortOrder!;
+    } else if (aHasOrder) {
+      return -1;
+    } else if (bHasOrder) {
+      return 1;
+    }
+
     const aIdx = OFFICIAL_CATEGORIES.findIndex(
       (m) => m.id === a.id || m.id.toLowerCase() === a.id.toLowerCase() || m.name.toLowerCase().trim() === a.name.toLowerCase().trim()
     );
@@ -1830,7 +1842,7 @@ const CAT_CACHE_EXPIRY = 60000;
 
 if (typeof window !== "undefined") {
   try {
-    const savedCats = localStorage.getItem("ouiya_cached_categories");
+    const savedCats = localStorage.getItem("ouiya_cached_categories_v2");
     if (savedCats) {
       const parsed = JSON.parse(savedCats);
       if (Array.isArray(parsed) && parsed.length > 0) {
@@ -1864,11 +1876,15 @@ export const getCategoriesFromFirebase = async (): Promise<Category[]> => {
 
         const subData = Array.isArray(data.subcategoriesData) ? data.subcategoriesData : undefined;
 
+        const rawOrder = data.sortOrder ?? data.order ?? data.displayOrder;
+        const parsedOrder = rawOrder !== undefined && rawOrder !== null && rawOrder !== "" ? Number(rawOrder) : NaN;
+
         liveCategories.push({
           id: doc.id,
           name: catTitle,
           iconName: data.icon || data.imageUrl || resolveCategoryIcon(catTitle) || "/assets/category_icons/cat_accommodation.png",
           offersCount: data.offersCount || data.offerCount || 0,
+          sortOrder: Number.isFinite(parsedOrder) ? parsedOrder : undefined,
           subcategories: subcats,
           subcategoriesData: subData
         });
@@ -1882,7 +1898,7 @@ export const getCategoriesFromFirebase = async (): Promise<Category[]> => {
       lastCategoriesFetchTimestamp = now;
       if (typeof window !== "undefined") {
         try {
-          localStorage.setItem("ouiya_cached_categories", JSON.stringify(sortedCategories));
+          localStorage.setItem("ouiya_cached_categories_v2", JSON.stringify(sortedCategories));
         } catch {}
       }
       return sortedCategories;
