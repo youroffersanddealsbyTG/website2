@@ -1,8 +1,8 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import { resolveSubcategoryImageUrl, SubCategoryItem } from "../lib/db";
-import { Sparkles, Layers } from "lucide-react";
+import { Sparkles } from "lucide-react";
 
 interface SubCategoryTwoRowGridProps {
   categoryTitle: string;
@@ -28,8 +28,9 @@ const getSubEmoji = (sub: string): string => {
   if (lower.includes("street")) return "🌮";
   if (lower.includes("mandi")) return "🍛";
   // Accommodation
-  if (lower.includes("hotel")) return "🏨";
+  if (lower.includes("hotel") || lower.includes("motel")) return "🏨";
   if (lower.includes("resort")) return "🏖️";
+  if (lower.includes("apartment")) return "🏢";
   if (lower.includes("villa") || lower.includes("homestay") || lower.includes("lodge") || lower.includes("guesthouse")) return "🏡";
   // Rentals
   if (lower.includes("scooter") || lower.includes("electric")) return "🛵";
@@ -65,6 +66,7 @@ export default function SubCategoryTwoRowGrid({
   // Filter out any redundant 'All' from internal slice since we show 'All' first
   const cleanSubs = subcategories.filter((s) => s.toLowerCase().trim() !== "all");
   const allList = ["All", ...cleanSubs];
+  const [failedIcons, setFailedIcons] = useState<Record<string, boolean>>({});
 
   // Split into 2 rows for desktop
   const total = allList.length;
@@ -87,26 +89,85 @@ export default function SubCategoryTwoRowGrid({
     return resolveSubcategoryImageUrl(categoryTitle, sub);
   };
 
+  const renderDesktopSubButton = (sub: string) => {
+    const isSelected = activeSubCategory.toLowerCase() === sub.toLowerCase();
+    const isAll = sub.toLowerCase() === "all";
+    const emoji = getSubEmoji(sub);
+    const iconUrl = getSubIconUrl(sub);
+    const showImage = Boolean(iconUrl) && !failedIcons[sub];
+
+    return (
+      <button
+        key={sub}
+        onClick={() => onSelectSubCategory(sub)}
+        className={`group flex items-center gap-3 px-4 py-2.5 rounded-2xl text-[13px] sm:text-sm font-extrabold transition-all cursor-pointer whitespace-nowrap shrink-0 border select-none ${
+          isSelected
+            ? "bg-gradient-to-r from-[#DC0101] to-[#970202] text-white border-[#DC0101] shadow-md shadow-red-500/20 scale-[1.02]"
+            : "bg-zinc-50/80 text-zinc-800 border-zinc-200/90 hover:border-red-300 hover:bg-red-50/50 shadow-2xs hover:shadow-sm"
+        }`}
+      >
+        <div
+          className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-transform group-hover:scale-105 ${
+            isSelected
+              ? "bg-white/20"
+              : "bg-white border border-zinc-200/70 shadow-2xs"
+          }`}
+        >
+          {isAll ? (
+            <Sparkles className={`w-4 h-4 ${isSelected ? "text-white" : "text-[#DC0101]"}`} />
+          ) : showImage && iconUrl ? (
+            <img
+              src={iconUrl}
+              alt={sub}
+              className="w-6 h-6 object-contain filter drop-shadow-xs"
+              onError={() => {
+                setFailedIcons((prev) => (prev[sub] ? prev : { ...prev, [sub]: true }));
+              }}
+            />
+          ) : (
+            <span className="text-lg leading-none">{emoji}</span>
+          )}
+        </div>
+        <span className="leading-tight tracking-tight">{sub}</span>
+      </button>
+    );
+  };
+
   return (
-    <div className="w-full space-y-2">
-      {/* ── MOBILE: Single-Row Horizontal Scrollable Pill Strip (Matching App Screenshots 4 & 5) ── */}
+    <div className="w-full space-y-2.5">
+      {/* ── MOBILE: Single-Row Horizontal Scrollable Pill Strip ── */}
       <div className="md:hidden w-full overflow-x-auto no-scrollbar py-1">
-        <div className="flex items-center gap-2 px-1">
+        <div className="flex items-center gap-2.5 px-1">
           {allList.map((sub) => {
             const isSelected = activeSubCategory.toLowerCase() === sub.toLowerCase();
             const emoji = getSubEmoji(sub);
+            const iconUrl = getSubIconUrl(sub);
+            const showImage = Boolean(iconUrl) && !failedIcons[sub];
 
             return (
               <button
                 key={sub}
                 onClick={() => onSelectSubCategory(sub)}
-                className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 select-none shadow-xs ${
+                className={`flex items-center gap-2 px-4 py-2 rounded-full text-[13px] font-extrabold transition-all cursor-pointer whitespace-nowrap shrink-0 select-none shadow-xs ${
                   isSelected
-                    ? "bg-[#DC0101] text-white shadow-red-500/30 scale-102 font-extrabold"
-                    : "bg-white dark:bg-[#1E1E1E] text-zinc-700 dark:text-zinc-200 border border-zinc-200/90 dark:border-zinc-700 hover:border-red-400"
+                    ? "bg-[#DC0101] text-white shadow-red-500/30 scale-[1.02]"
+                    : "bg-white text-zinc-800 border border-zinc-200/90 hover:border-red-400"
                 }`}
               >
-                <span className="text-sm leading-none">{emoji}</span>
+                {sub.toLowerCase() === "all" ? (
+                  <Sparkles className={`w-3.5 h-3.5 ${isSelected ? "text-white" : "text-[#DC0101]"}`} />
+                ) : showImage && iconUrl ? (
+                  <img
+                    src={iconUrl}
+                    alt=""
+                    className="w-4 h-4 object-contain"
+                    onError={() => {
+                      setFailedIcons((prev) => (prev[sub] ? prev : { ...prev, [sub]: true }));
+                    }}
+                  />
+                ) : (
+                  <span className="text-base leading-none">{emoji}</span>
+                )}
                 <span>{sub}</span>
               </button>
             );
@@ -114,104 +175,30 @@ export default function SubCategoryTwoRowGrid({
         </div>
       </div>
 
-      {/* ── DESKTOP: 2-Row Rich Subcategory Grid with Badges ── */}
-      <div className="hidden md:block bg-white/70 dark:bg-[#15171C]/70 backdrop-blur-md border border-zinc-200/80 dark:border-zinc-800/80 rounded-3xl p-4 sm:p-5 shadow-xs space-y-3">
+      {/* ── DESKTOP: 2-Row Rich Subcategory Grid ── */}
+      <div className="hidden md:block bg-white border border-zinc-200/90 rounded-3xl p-5 sm:p-6 shadow-xs space-y-3.5">
         <div className="flex items-center justify-between px-1">
-          <div className="flex items-center gap-2">
-            <div className="w-2 h-2 rounded-full bg-[#DC0101] animate-pulse" />
-            <h4 className="text-xs sm:text-sm font-black uppercase tracking-wider text-zinc-900 dark:text-white">
+          <div className="flex items-center gap-2.5">
+            <div className="w-2.5 h-2.5 rounded-full bg-[#DC0101] animate-pulse" />
+            <h4 className="text-xs sm:text-sm font-black uppercase tracking-wider text-zinc-900">
               Explore by Subcategory
             </h4>
           </div>
-          <span className="text-[11px] font-bold text-zinc-400">
-            {cleanSubs.length} Sub-topics
+          <span className="text-xs font-bold text-zinc-500 bg-zinc-100 px-2.5 py-1 rounded-full">
+            {cleanSubs.length} Subcategories
           </span>
         </div>
 
-        <div className="overflow-x-auto no-scrollbar py-1 space-y-2.5">
+        <div className="overflow-x-auto no-scrollbar py-1 space-y-3">
           {/* Row 1 */}
-          <div className="flex items-center gap-2.5">
-            {row1.map((sub) => {
-              const isSelected = activeSubCategory.toLowerCase() === sub.toLowerCase();
-              const isAll = sub.toLowerCase() === "all";
-              const emoji = getSubEmoji(sub);
-              const iconUrl = getSubIconUrl(sub);
-
-              return (
-                <button
-                  key={sub}
-                  onClick={() => onSelectSubCategory(sub)}
-                  className={`group flex items-center gap-2.5 px-3.5 py-2 rounded-2xl text-xs font-black transition-all cursor-pointer whitespace-nowrap shrink-0 border select-none ${
-                    isSelected
-                      ? "bg-gradient-to-r from-[#DC0101] to-[#970202] text-white border-[#DC0101] shadow-md shadow-red-500/20 scale-102"
-                      : "bg-white dark:bg-[#1E1E1E] text-zinc-800 dark:text-zinc-200 border-zinc-200/90 dark:border-[#2E2E32] hover:border-red-400 dark:hover:border-red-500/50 hover:bg-red-50/40 dark:hover:bg-red-950/20"
-                  }`}
-                >
-                  <div className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-110 ${
-                    isSelected ? "bg-white/20" : "bg-zinc-100 dark:bg-zinc-800"
-                  }`}>
-                    {isAll ? (
-                      <Sparkles className={`w-3.5 h-3.5 ${isSelected ? "text-white" : "text-[#DC0101]"}`} />
-                    ) : iconUrl ? (
-                      <img 
-                        src={iconUrl} 
-                        alt={sub} 
-                        className="w-4 h-4 object-contain filter drop-shadow-xs" 
-                        onError={(e) => {
-                          (e.target as HTMLElement).style.display = "none";
-                        }}
-                      />
-                    ) : (
-                      <span className="text-xs">{emoji}</span>
-                    )}
-                  </div>
-                  <span className="leading-tight">{sub}</span>
-                </button>
-              );
-            })}
+          <div className="flex items-center gap-3">
+            {row1.map(renderDesktopSubButton)}
           </div>
 
           {/* Row 2 (if more than 4 items) */}
           {row2.length > 0 && (
-            <div className="flex items-center gap-2.5">
-              {row2.map((sub) => {
-                const isSelected = activeSubCategory.toLowerCase() === sub.toLowerCase();
-                const isAll = sub.toLowerCase() === "all";
-                const emoji = getSubEmoji(sub);
-                const iconUrl = getSubIconUrl(sub);
-
-                return (
-                  <button
-                    key={sub}
-                    onClick={() => onSelectSubCategory(sub)}
-                    className={`group flex items-center gap-2.5 px-3.5 py-2 rounded-2xl text-xs font-black transition-all cursor-pointer whitespace-nowrap shrink-0 border select-none ${
-                      isSelected
-                        ? "bg-gradient-to-r from-[#DC0101] to-[#970202] text-white border-[#DC0101] shadow-md shadow-red-500/20 scale-102"
-                        : "bg-white dark:bg-[#1E1E1E] text-zinc-800 dark:text-zinc-200 border-zinc-200/90 dark:border-[#2E2E32] hover:border-red-400 dark:hover:border-red-500/50 hover:bg-red-50/40 dark:hover:bg-red-950/20"
-                    }`}
-                  >
-                    <div className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-110 ${
-                      isSelected ? "bg-white/20" : "bg-zinc-100 dark:bg-zinc-800"
-                    }`}>
-                      {isAll ? (
-                        <Sparkles className={`w-3.5 h-3.5 ${isSelected ? "text-white" : "text-[#DC0101]"}`} />
-                      ) : iconUrl ? (
-                        <img 
-                          src={iconUrl} 
-                          alt={sub} 
-                          className="w-4 h-4 object-contain filter drop-shadow-xs" 
-                          onError={(e) => {
-                            (e.target as HTMLElement).style.display = "none";
-                          }}
-                        />
-                      ) : (
-                        <span className="text-xs">{emoji}</span>
-                      )}
-                    </div>
-                    <span className="leading-tight">{sub}</span>
-                  </button>
-                );
-              })}
+            <div className="flex items-center gap-3">
+              {row2.map(renderDesktopSubButton)}
             </div>
           )}
         </div>
