@@ -234,9 +234,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     await signOut(auth);
   };
 
-  // Theme management: support light, dark, and system preference
-  const [themeMode, setThemeModeState] = useState<"light" | "dark" | "system">("dark");
-  const [theme, setTheme] = useState<"light" | "dark">("dark");
+  // Theme management: dark mode disabled for now (always light)
+  const [themeMode, setThemeModeState] = useState<"light" | "dark" | "system">("light");
+  const [theme, setTheme] = useState<"light" | "dark">("light");
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
 
   // Global Favourites state
@@ -245,50 +245,37 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const toggleDrawer = () => setIsDrawerOpen(prev => !prev);
 
-  // Helper function to apply theme to HTML document root and set theme state safely without redundant DOM manipulation
-  const applyTheme = (mode: "light" | "dark" | "system") => {
+  // Helper function to force light theme on HTML document root (dark mode disabled for now)
+  const applyTheme = (_mode: "light" | "dark" | "system") => {
     if (typeof window === "undefined") return;
     const root = window.document.documentElement;
-
-    let active: "light" | "dark" = "dark";
-    if (mode === "system") {
-      const isSystemDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-      active = isSystemDark ? "dark" : "light";
-    } else {
-      active = mode;
-    }
+    const active: "light" | "dark" = "light";
 
     setTheme((prev) => (prev === active ? prev : active));
-    if (!root.classList.contains(active)) {
-      root.classList.remove("light", "dark");
-      root.classList.add(active);
+    root.classList.remove("dark");
+    if (!root.classList.contains("light")) {
+      root.classList.add("light");
     }
   };
 
-  const setThemeMode = (mode: "light" | "dark" | "system") => {
-    setThemeModeState(mode);
+  const setThemeMode = (_mode: "light" | "dark" | "system") => {
+    setThemeModeState("light");
     if (typeof window !== "undefined") {
-      localStorage.setItem("ouiya_theme_mode", mode);
-      applyTheme(mode);
+      localStorage.setItem("ouiya_theme_mode", "light");
+      applyTheme("light");
     }
   };
 
   const toggleTheme = () => {
-    let nextMode: "light" | "dark" | "system" = "light";
-    if (themeMode === "dark") nextMode = "light";
-    else if (themeMode === "light") nextMode = "system";
-    else nextMode = "dark";
-
-    setThemeMode(nextMode);
+    setThemeMode("light");
   };
 
-  // Sync Theme choice on initial mount
+  // Enforce light mode on initial mount while dark mode is disabled
   useEffect(() => {
     if (typeof window !== "undefined") {
-      const savedMode = localStorage.getItem("ouiya_theme_mode") as "light" | "dark" | "system" | null;
-      const initialMode = savedMode || "dark";
-      setThemeModeState(initialMode);
-      applyTheme(initialMode);
+      localStorage.setItem("ouiya_theme_mode", "light");
+      setThemeModeState("light");
+      applyTheme("light");
     }
   }, []);
 
